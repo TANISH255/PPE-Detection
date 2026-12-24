@@ -1,0 +1,52 @@
+Construction PPE Detection - Useful Commands
+
+Run these commands from Terminal.
+
+1. Go to the project folder
+
+cd /Users/tanish/Desktop/Construction-PPE-Detection
+
+2. Start the app
+
+uvicorn app.main:app --reload
+
+Open http://127.0.0.1:8000 in your browser.
+
+3. Open the SQLite database
+
+cd /Users/tanish/Desktop/Construction-PPE-Detection
+sqlite3 ppe_detection.db
+
+Useful commands inside sqlite3:
+
+.tables
+
+Show the latest 20 violations:
+
+SELECT id, camera_id, track_id, violation_type, confidence, timestamp
+FROM violations
+ORDER BY timestamp DESC
+LIMIT 20;
+
+Exit sqlite3:
+
+.quit
+
+4. Export violations to a CSV from Terminal
+
+curl -o violations.csv http://127.0.0.1:8000/api/v1/violations/export
+
+The CSV is saved in the current Terminal folder. You can also use the
+Export CSV button in the dashboard; that downloads the file to your browser's
+Downloads folder.
+
+5. Back up the database and delete all violation records
+
+Stop the app first with Ctrl+C in the terminal running it. Then run:
+
+cd /Users/tanish/Desktop/Construction-PPE-Detection
+cp ppe_detection.db ppe_detection.db.backup
+sqlite3 ppe_detection.db "BEGIN; DELETE FROM alert_log; DELETE FROM violations; COMMIT;"
+
+This deletes violation rows and alert-log entries, but keeps camera records.
+It does not delete snapshot images under violation_frames.
