@@ -146,7 +146,7 @@ async function loadViolations() {
   const tbody = document.getElementById('violations-tbody');
 
   if (data.items.length === 0) {
-    tbody.innerHTML = '<tr id="no-violations-row"><td colspan="6" class="text-center text-muted py-4">No violations recorded</td></tr>';
+    tbody.innerHTML = '<tr id="no-violations-row"><td colspan="6" class="text-center text-muted py-4">No violation frames recorded</td></tr>';
     return;
   }
 
@@ -155,7 +155,7 @@ async function loadViolations() {
     const frameBtn = v.frame_url
       ? `<button class="btn btn-xs btn-outline-secondary py-0 px-1" onclick="showFrame('${v.frame_url}')">Frame</button>`
       : '';
-    const conf = (v.confidence * 100).toFixed(0) + '%';
+    const conf = v.confidence != null ? (v.confidence * 100).toFixed(0) + '%' : '—';
     const worker = v.track_id != null ? `#${v.track_id}` : '—';
     return `<tr>
       <td class="text-nowrap small">${ts}</td>

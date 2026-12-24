@@ -4,6 +4,7 @@ import asyncio
 import os
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import cv2
 import numpy as np
@@ -34,11 +35,23 @@ class _CameraEntry:
     smoother: PPEStatusSmoother | None = None
 
 
+@dataclass
+class CameraConfig:
+    id: int
+    name: str
+    source_type: str
+    source_uri: str
+    is_active: bool = False
+    created_at: datetime = field(default_factory=datetime.now)
+
+
 class CameraManager:
     def __init__(self, detector: PPEDetector, pose_estimator: PoseEstimator | None = None) -> None:
         self.detector = detector
         self.pose_estimator = pose_estimator
         self._entries: dict[int, _CameraEntry] = {}
+        self._cameras: dict[int, CameraConfig] = {}
+        self._next_camera_id = 1
         self._checker = ViolationChecker(
             cooldown_seconds=settings.ALERT_COOLDOWN_SECONDS,
             persist_seconds=settings.VIOLATION_PERSIST_SECONDS,
@@ -46,19 +59,42 @@ class CameraManager:
         self._ws_subscribers: dict[int, list[asyncio.Queue]] = {}
 
     async def start(self) -> None:
-        # Restore active cameras from DB on startup
-        try:
-            from app.db.session import AsyncSessionLocal
-            from app.db.models import Camera
-            from sqlalchemy import select
+        return None
 
-            async with AsyncSessionLocal() as session:
-                result = await session.execute(select(Camera).where(Camera.is_active == True))  # noqa: E712
-                cameras = result.scalars().all()
-                for cam in cameras:
-                    await self._launch_camera(cam.id, cam.source_type, cam.source_uri)
-        except Exception as exc:
-            logger.warning("Could not restore active cameras from DB: %s", exc)
+    def list_cameras(self) -> list[CameraConfig]:
+        return list(self._cameras.values())
+
+    def get_camera(self, camera_id: int) -> CameraConfig | None:
+        return self._cameras.get(camera_id)
+
+    def create_camera(self, name: str, source_type: str, source_uri: str) -> CameraConfig:
+        camera = CameraConfig(
+            id=self._next_camera_id,
+            name=name,
+            source_type=source_type,
+            source_uri=source_uri,
+        )
+        self._next_camera_id += 1
+        self._cameras[camera.id] = camera
+        return camera
+
+    def update_camera(
+        self,
+        camera_id: int,
+        name: str | None = None,
+        source_uri: str | None = None,
+    ) -> CameraConfig | None:
+        camera = self._cameras.get(camera_id)
+        if camera is None:
+            return None
+        if name is not None:
+            camera.name = name
+        if source_uri is not None:
+            camera.source_uri = source_uri
+        return camera
+
+    def remove_camera(self, camera_id: int) -> bool:
+        return self._cameras.pop(camera_id, None) is not None
 
     async def stop(self) -> None:
         for entry in list(self._entries.values()):
@@ -139,9 +175,8 @@ class CameraManager:
         from app.alerts.dispatcher import AlertDispatcher
         from app.alerts.email_handler import EmailHandler
         from app.alerts.webhook_handler import WebhookHandler
-        from app.alerts.db_handler import DatabaseHandler
 
-        handlers = [DatabaseHandler()]
+        handlers = []
         if settings.SENDER_EMAIL:
             handlers.append(EmailHandler())
         if settings.WEBHOOK_URL:

@@ -2,12 +2,6 @@ from __future__ import annotations
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-
-from app.db.models import Base
-from app.db.session import get_db
-
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 
 @pytest.fixture(scope="session")
@@ -16,32 +10,11 @@ def anyio_backend():
 
 
 @pytest.fixture
-async def db_session():
-    engine = create_async_engine(TEST_DATABASE_URL, future=True)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-    session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    async with session_factory() as session:
-        yield session
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-    await engine.dispose()
-
-
-@pytest.fixture
-async def test_client(db_session: AsyncSession):
+async def test_client():
     from app.main import create_app
     from unittest.mock import AsyncMock, MagicMock
 
     app = create_app()
-
-    # Override DB dependency
-    async def override_db():
-        yield db_session
-
-    app.dependency_overrides[get_db] = override_db
 
     # Mock detector and camera manager so tests don't need the model file or webcam
     mock_detector = MagicMock()

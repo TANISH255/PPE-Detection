@@ -24,7 +24,3 @@ def test_env_override(monkeypatch):
     assert s.DETECTION_CONFIDENCE == pytest.approx(0.7)
     assert s.ALERT_COOLDOWN_SECONDS == 30
 
-
-def test_database_url_default():
-    s = Settings()
-    assert "sqlite" in s.DATABASE_URL

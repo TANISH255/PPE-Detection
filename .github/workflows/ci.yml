@@ -12,7 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_ENV: dev
-      DATABASE_URL: sqlite+aiosqlite:///./test.db
       MODEL_PATH: Model/ppe.pt
       ALERT_COOLDOWN_SECONDS: 10
     steps:

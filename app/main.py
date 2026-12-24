@@ -21,11 +21,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Ensure violation frames directory exists
     os.makedirs(settings.FRAMES_DIR, exist_ok=True)
 
-    # Initialize database
-    from app.db.session import init_db
-    await init_db()
-    logger.info("Database initialised")
-
     # Load YOLO model once and store on app state
     from app.core.detector import PPEDetector
     app.state.detector = PPEDetector(settings.MODEL_PATH, settings.DETECTION_CONFIDENCE)

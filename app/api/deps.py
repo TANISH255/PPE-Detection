@@ -1,17 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-
-from fastapi import Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import Request
 
 from app.camera.manager import CameraManager
 from app.core.detector import PPEDetector
-from app.db.session import get_db
-
-
-async def get_session(db: AsyncSession = Depends(get_db)) -> AsyncGenerator[AsyncSession, None]:
-    yield db
 
 
 def get_detector(request: Request) -> PPEDetector:

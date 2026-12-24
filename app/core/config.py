@@ -15,9 +15,6 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 
-    # Database
-    DATABASE_URL: str = "sqlite+aiosqlite:///./ppe_detection.db"
-
     # Model
     MODEL_PATH: str = "Model/ppe.pt"
     DETECTION_CONFIDENCE: float = 0.5
