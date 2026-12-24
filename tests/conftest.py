@@ -12,6 +12,7 @@ def anyio_backend():
 @pytest.fixture
 async def test_client():
     from app.main import create_app
+    from app.camera.manager import CameraManager
     from unittest.mock import AsyncMock, MagicMock
 
     app = create_app()
@@ -20,14 +21,10 @@ async def test_client():
     mock_detector = MagicMock()
     mock_detector.detect.return_value = []
 
-    mock_manager = MagicMock()
-    mock_manager.is_running.return_value = False
-    mock_manager.start.return_value = None
-    mock_manager.stop = AsyncMock()
+    mock_manager = CameraManager(mock_detector)
     mock_manager.start_camera = AsyncMock(return_value=True)
     mock_manager.stop_camera = AsyncMock(return_value=True)
-    mock_manager.get_latest_frame.return_value = None
-    mock_manager._entries = {}
+    mock_manager.get_latest_frame = MagicMock(return_value=None)
 
     app.state.detector = mock_detector
     app.state.camera_manager = mock_manager

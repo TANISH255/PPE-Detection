@@ -225,7 +225,9 @@ class CameraManager:
                 if persons is not None:
                     entry.latest_counts.update({
                         "unique_person_count": entry.tracker.total_tracks,
-                        "non_compliant_count": sum(1 for p in persons if not p.has_hardhat),
+                        "non_compliant_count": sum(
+                            1 for p in persons if not p.has_hardhat or not p.has_vest
+                        ),
                         "persons": [
                             {
                                 "track_id": p.track_id,
@@ -253,8 +255,12 @@ class CameraManager:
                     os.makedirs(frame_dir, exist_ok=True)
                     fname = f"violation_{int(time.time() * 1000)}.jpg"
                     frame_path = os.path.join(frame_dir, fname)
-                    await loop.run_in_executor(None, cv2.imwrite, frame_path, frame)
-                    entry.alert_sent_until = time.time() + 3.0
+                    frame_saved = await loop.run_in_executor(None, cv2.imwrite, frame_path, frame)
+                    if frame_saved:
+                        entry.alert_sent_until = time.time() + 3.0
+                    else:
+                        logger.error("Could not save violation frame to %s", frame_path)
+                        frame_path = None
                     for violation in violations:
                         violation.frame_path = frame_path
                         await dispatcher.dispatch(violation)

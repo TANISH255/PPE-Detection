@@ -20,10 +20,14 @@ def make_detection(class_name: str, confidence: float = 0.9) -> Detection:
     )
 
 
-def make_status(track_id: int | None, has_hardhat: bool) -> PersonStatus:
+def make_status(
+    track_id: int | None,
+    has_hardhat: bool,
+    has_vest: bool = True,
+) -> PersonStatus:
     person = make_detection("Person")
     person.track_id = track_id
-    return PersonStatus(person=person, pose=None, has_hardhat=has_hardhat, has_vest=True)
+    return PersonStatus(person=person, pose=None, has_hardhat=has_hardhat, has_vest=has_vest)
 
 
 @pytest.fixture
@@ -145,6 +149,31 @@ def test_track_violation_after_persist_threshold(checker):
     assert len(events) == 1
     assert events[0].track_id == 7
     assert events[0].violation_type == "NO-Hardhat"
+
+
+def test_track_violation_for_missing_safety_vest(checker):
+    with patch("time.time", return_value=1000.0):
+        assert checker.check_tracks(1, [make_status(7, True, has_vest=False)]) == []
+
+    with patch("time.time", return_value=1006.0):
+        events = checker.check_tracks(1, [make_status(7, True, has_vest=False)])
+
+    assert len(events) == 1
+    assert events[0].violation_type == "NO-Safety Vest"
+
+
+def test_track_violations_after_configured_thirty_seconds():
+    checker = ViolationChecker(cooldown_seconds=10, persist_seconds=30)
+    status = make_status(7, has_hardhat=False, has_vest=False)
+
+    assert checker.check_tracks(1, [status], now=1000.0) == []
+    assert checker.check_tracks(1, [status], now=1029.9) == []
+    events = checker.check_tracks(1, [status], now=1030.0)
+
+    assert {event.violation_type for event in events} == {
+        "NO-Hardhat",
+        "NO-Safety Vest",
+    }
 
 
 def test_track_violation_uses_video_time_when_provided():

@@ -111,14 +111,16 @@ def analyze_persons(
     torsos = np.array([torso_region(p, k) for p, k in zip(persons, matched_poses)]).reshape(-1, 4)
 
     with_hardhat = _assign([d for d in detections if d.class_name == "Hardhat"], heads)
+    without_hardhat = _assign([d for d in detections if d.class_name == "NO-Hardhat"], heads)
     with_vest = _assign([d for d in detections if d.class_name == "Safety Vest"], torsos)
+    without_vest = _assign([d for d in detections if d.class_name == "NO-Safety Vest"], torsos)
 
     return [
         PersonStatus(
             person=person,
             pose=pose,
-            has_hardhat=i in with_hardhat,
-            has_vest=i in with_vest,
+            has_hardhat=i in with_hardhat and i not in without_hardhat,
+            has_vest=i in with_vest and i not in without_vest,
         )
         for i, (person, pose) in enumerate(zip(persons, matched_poses))
     ]

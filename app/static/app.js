@@ -4,7 +4,21 @@
 const API = '/api/v1';
 let selectedCameraId = null;
 let ws = null;
-const frameModal = new bootstrap.Modal(document.getElementById('frameModal'));
+
+async function apiRequest(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.detail || `Request failed (${response.status})`);
+  }
+  return response;
+}
+
+function showCameraMessage(message, isError = false) {
+  const status = document.getElementById('camera-message');
+  status.textContent = message;
+  status.className = `col-12 small ${isError ? 'text-danger' : 'text-success'}`;
+}
 
 // ── Health polling ───────────────────────────────────────────────────────────
 async function pollHealth() {
@@ -26,8 +40,8 @@ setInterval(pollHealth, 5000);
 pollHealth();
 
 // ── Camera list ──────────────────────────────────────────────────────────────
-async function loadCameras() {
-  const r = await fetch(`${API}/cameras`);
+async function loadCameras(preferredId = null) {
+  const r = await apiRequest(`${API}/cameras`);
   const cameras = await r.json();
   const sel = document.getElementById('camera-select');
   const current = sel.value;
@@ -38,7 +52,11 @@ async function loadCameras() {
     opt.textContent = `${c.name} (${c.source_type}) ${c.is_running ? '🟢' : '⚪'}`;
     sel.appendChild(opt);
   });
-  if (current) sel.value = current;
+  if (preferredId !== null) {
+    sel.value = String(preferredId);
+  } else if (current) {
+    sel.value = current;
+  }
   updateCameraButtons(cameras);
 }
 
@@ -53,25 +71,38 @@ function updateCameraButtons(cameras) {
 document.getElementById('camera-select').addEventListener('change', async () => {
   const id = parseInt(document.getElementById('camera-select').value);
   if (!id) return;
-  const r = await fetch(`${API}/cameras`);
-  const cameras = await r.json();
-  updateCameraButtons(cameras);
+  try {
+    const r = await apiRequest(`${API}/cameras`);
+    updateCameraButtons(await r.json());
+  } catch (error) {
+    showCameraMessage(`Could not load cameras: ${error.message}`, true);
+  }
 });
 
 document.getElementById('btn-start').addEventListener('click', async () => {
   const id = parseInt(document.getElementById('camera-select').value);
   if (!id) return;
-  await fetch(`${API}/cameras/${id}/start`, { method: 'POST' });
-  await loadCameras();
-  selectCamera(id);
+  try {
+    await apiRequest(`${API}/cameras/${id}/start`, { method: 'POST' });
+    await loadCameras(id);
+    selectCamera(id);
+    showCameraMessage('Camera started. PPE detection is running.');
+  } catch (error) {
+    showCameraMessage(`Could not start camera: ${error.message}`, true);
+  }
 });
 
 document.getElementById('btn-stop').addEventListener('click', async () => {
   const id = parseInt(document.getElementById('camera-select').value);
   if (!id) return;
-  await fetch(`${API}/cameras/${id}/stop`, { method: 'POST' });
-  stopStream();
-  await loadCameras();
+  try {
+    await apiRequest(`${API}/cameras/${id}/stop`, { method: 'POST' });
+    stopStream();
+    await loadCameras(id);
+    showCameraMessage('Camera stopped.');
+  } catch (error) {
+    showCameraMessage(`Could not stop camera: ${error.message}`, true);
+  }
 });
 
 // ── Live stream ──────────────────────────────────────────────────────────────
@@ -121,62 +152,47 @@ function openWebSocket(cameraId) {
 // ── Add camera form ──────────────────────────────────────────────────────────
 document.getElementById('add-camera-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const form = e.currentTarget;
+  const submitButton = form.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
   const body = {
     name: document.getElementById('cam-name').value.trim(),
     source_type: document.getElementById('cam-type').value,
     source_uri: document.getElementById('cam-uri').value.trim(),
   };
-  const r = await fetch(`${API}/cameras`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (r.ok) {
-    e.target.reset();
-    await loadCameras();
-  } else {
-    alert('Failed to add camera');
+  try {
+    const r = await apiRequest(`${API}/cameras`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const camera = await r.json();
+    form.reset();
+    await loadCameras(camera.id);
+    showCameraMessage('Camera added. Click Start to begin PPE detection.');
+  } catch (error) {
+    showCameraMessage(`Could not add camera: ${error.message}`, true);
+  } finally {
+    submitButton.disabled = false;
   }
 });
 
-// ── Violations table ─────────────────────────────────────────────────────────
-async function loadViolations() {
-  const r = await fetch(`${API}/violations?page_size=50`);
-  const data = await r.json();
-  const tbody = document.getElementById('violations-tbody');
-
-  if (data.items.length === 0) {
-    tbody.innerHTML = '<tr id="no-violations-row"><td colspan="6" class="text-center text-muted py-4">No violation frames recorded</td></tr>';
-    return;
+document.getElementById('cam-type').addEventListener('change', (event) => {
+  const uri = document.getElementById('cam-uri');
+  if (event.target.value === 'webcam') {
+    uri.value = '0';
+    uri.placeholder = 'Webcam index (usually 0)';
+  } else {
+    uri.value = '';
+    uri.placeholder = event.target.value === 'rtsp' ? 'RTSP URL' : 'Video file path';
   }
-
-  tbody.innerHTML = data.items.map(v => {
-    const ts = new Date(v.timestamp).toLocaleString();
-    const frameBtn = v.frame_url
-      ? `<button class="btn btn-xs btn-outline-secondary py-0 px-1" onclick="showFrame('${v.frame_url}')">Frame</button>`
-      : '';
-    const conf = v.confidence != null ? (v.confidence * 100).toFixed(0) + '%' : '—';
-    const worker = v.track_id != null ? `#${v.track_id}` : '—';
-    return `<tr>
-      <td class="text-nowrap small">${ts}</td>
-      <td>${v.camera_id}</td>
-      <td>${worker}</td>
-      <td><span class="badge badge-violation">${v.violation_type}</span></td>
-      <td>${conf}</td>
-      <td>${frameBtn}</td>
-    </tr>`;
-  }).join('');
-}
-
-function showFrame(url) {
-  document.getElementById('modal-frame-img').src = url;
-  frameModal.show();
-}
-
-setInterval(loadViolations, 5000);
+});
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 (async () => {
-  await loadCameras();
-  await loadViolations();
+  try {
+    await loadCameras();
+  } catch (error) {
+    showCameraMessage(`Could not load cameras: ${error.message}`, true);
+  }
 })();

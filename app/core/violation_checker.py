@@ -27,10 +27,15 @@ class _CameraState:
 
 
 @dataclass
-class _TrackState:
-    last_hardhat_time: float
-    last_seen: float
+class _PPEState:
+    last_compliant_time: float
     last_alert_time: float = 0.0
+
+
+@dataclass
+class _TrackState:
+    last_seen: float
+    ppe_states: dict[str, _PPEState] = field(default_factory=dict)
 
 
 class ViolationChecker:
@@ -115,34 +120,43 @@ class ViolationChecker:
             key = (camera_id, status.track_id)
             state = self._track_states.get(key)
             if state is None:
-                state = self._track_states[key] = _TrackState(last_hardhat_time=now, last_seen=now)
+                state = self._track_states[key] = _TrackState(last_seen=now)
             state.last_seen = now
 
-            if status.has_hardhat:
-                state.last_hardhat_time = now
-                continue
-
-            time_without_hardhat = now - state.last_hardhat_time
-            if (
-                time_without_hardhat >= self.persist_seconds
-                and now - state.last_alert_time >= self.cooldown_seconds
+            for violation_type, compliant in (
+                ("NO-Hardhat", status.has_hardhat),
+                ("NO-Safety Vest", status.has_vest),
             ):
-                state.last_alert_time = now
-                logger.info(
-                    "Violation detected on camera %d: worker #%d no hardhat for %.1fs",
-                    camera_id,
-                    status.track_id,
-                    time_without_hardhat,
+                ppe_state = state.ppe_states.setdefault(
+                    violation_type,
+                    _PPEState(last_compliant_time=now),
                 )
-                events.append(
-                    ViolationEvent(
-                        camera_id=camera_id,
-                        violation_type="NO-Hardhat",
-                        confidence=status.person.confidence,
-                        frame_path=frame_path,
-                        track_id=status.track_id,
+                if compliant:
+                    ppe_state.last_compliant_time = now
+                    continue
+
+                time_noncompliant = now - ppe_state.last_compliant_time
+                if (
+                    time_noncompliant >= self.persist_seconds
+                    and now - ppe_state.last_alert_time >= self.cooldown_seconds
+                ):
+                    ppe_state.last_alert_time = now
+                    logger.info(
+                        "Violation detected on camera %d: worker #%d %s for %.1fs",
+                        camera_id,
+                        status.track_id,
+                        violation_type,
+                        time_noncompliant,
                     )
-                )
+                    events.append(
+                        ViolationEvent(
+                            camera_id=camera_id,
+                            violation_type=violation_type,
+                            confidence=status.person.confidence,
+                            frame_path=frame_path,
+                            track_id=status.track_id,
+                        )
+                    )
 
         self._prune_tracks(now)
         return events

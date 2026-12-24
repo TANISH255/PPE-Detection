@@ -61,6 +61,34 @@ def test_hardhat_held_at_waist_does_not_count():
     assert status.has_hardhat is False
 
 
+def test_no_hardhat_detection_overrides_hardhat_detection():
+    worker = make_detection("Person", 0, 0, 100, 300, track_id=1)
+    hardhat = make_detection("Hardhat", 20, -10, 80, 50)
+    no_hardhat = make_detection("NO-Hardhat", 20, -10, 80, 50)
+
+    [status] = analyze_persons(
+        [worker],
+        [worker, hardhat, no_hardhat],
+        poses=[],
+    )
+
+    assert status.has_hardhat is False
+
+
+def test_no_safety_vest_detection_overrides_vest_detection():
+    worker = make_detection("Person", 0, 0, 100, 300, track_id=1)
+    vest = make_detection("Safety Vest", 10, 80, 90, 180)
+    no_vest = make_detection("NO-Safety Vest", 10, 80, 90, 180)
+
+    [status] = analyze_persons(
+        [worker],
+        [worker, vest, no_vest],
+        poses=[],
+    )
+
+    assert status.has_vest is False
+
+
 def test_vest_assigned_via_torso():
     worker = make_detection("Person", 0, 0, 100, 300, track_id=1)
     vest = make_detection("Safety Vest", 10, 80, 90, 180)
