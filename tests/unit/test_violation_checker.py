@@ -66,6 +66,18 @@ def test_violation_after_persist_threshold(checker):
     assert result.camera_id == camera_id
 
 
+def test_untracked_violation_uses_video_time_when_provided():
+    checker = ViolationChecker(cooldown_seconds=10, persist_seconds=300)
+    detections = [make_detection("Person")]
+
+    assert checker.check(1, detections, now=1000.0) is None
+    assert checker.check(1, detections, now=1299.9) is None
+    result = checker.check(1, detections, now=1300.0)
+
+    assert result is not None
+    assert result.violation_type == "NO-Hardhat"
+
+
 def test_cooldown_prevents_duplicate_alert(checker):
     camera_id = 2
     detections = [make_detection("Person")]
@@ -133,6 +145,18 @@ def test_track_violation_after_persist_threshold(checker):
     assert len(events) == 1
     assert events[0].track_id == 7
     assert events[0].violation_type == "NO-Hardhat"
+
+
+def test_track_violation_uses_video_time_when_provided():
+    checker = ViolationChecker(cooldown_seconds=10, persist_seconds=300)
+    status = make_status(7, has_hardhat=False)
+
+    assert checker.check_tracks(1, [status], now=1000.0) == []
+    assert checker.check_tracks(1, [status], now=1299.9) == []
+    events = checker.check_tracks(1, [status], now=1300.0)
+
+    assert len(events) == 1
+    assert events[0].track_id == 7
 
 
 def test_track_violation_only_for_offending_worker(checker):

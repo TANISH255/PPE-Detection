@@ -16,5 +16,9 @@ class CameraSource(ABC):
     async def release(self) -> None: ...
 
     @property
+    def media_time_seconds(self) -> float | None:
+        return None
+
+    @property
     @abstractmethod
     def is_open(self) -> bool: ...

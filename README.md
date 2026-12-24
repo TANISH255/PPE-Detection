@@ -129,6 +129,7 @@ DATABASE_URL=sqlite+aiosqlite:///./ppe_detection.db
 # Model
 MODEL_PATH=Model/ppe.pt
 DETECTION_CONFIDENCE=0.5
+VIDEO_FRAME_STRIDE=3       # process every 3rd frame in video files only
 
 # Alert timing (seconds)
 ALERT_COOLDOWN_SECONDS=10
@@ -157,6 +158,8 @@ WEBHOOK_URL=https://hooks.example.com/alerts
 > **Gmail users:** Generate an [App Password](https://support.google.com/accounts/answer/185833) — your regular password won't work with SMTP.
 
 > **Tracking & pose:** with tracking on, each worker gets their own `VIOLATION_PERSIST_SECONDS` timer and `ALERT_COOLDOWN_SECONDS` cooldown, and the worker ID is stored on the violation (`track_id`). Pose is optional — if the pose model can't be loaded the app logs a warning and assigns PPE using the person box alone. Set `ENABLE_TRACKING=false` to restore the original per-camera behaviour.
+
+> **Video processing speed:** `VIDEO_FRAME_STRIDE=3` runs detection on every third frame of video files only, reducing inference work to about one-third. This can miss brief events. Violation timing uses the video's timestamps when available, so speeding up processing does not shorten the configured persistence period.
 
 > **Never commit `.env`** — it's already in `.gitignore`.
 

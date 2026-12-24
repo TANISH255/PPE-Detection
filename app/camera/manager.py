@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from app.camera.file_source import FileSource
 from app.camera.source import CameraSource
 from app.core.config import settings
 from app.core.detector import Detection, PPEDetector
@@ -149,6 +150,8 @@ class CameraManager:
 
         camera_id = entry.camera_id
         loop = asyncio.get_event_loop()
+        is_file_source = isinstance(entry.source, FileSource)
+        frames_read = 0
 
         try:
             while True:
@@ -156,9 +159,16 @@ class CameraManager:
                 if frame is None:
                     await asyncio.sleep(0.05)
                     continue
+                frames_read += 1
+                if (
+                    is_file_source
+                    and frames_read % settings.VIDEO_FRAME_STRIDE != 0
+                ):
+                    continue
 
                 # Run YOLO in thread pool so we don't block the event loop
                 detections, poses = await loop.run_in_executor(None, self._infer, frame)
+                media_time = entry.source.media_time_seconds
 
                 persons: list[PersonStatus] | None = None
                 if entry.tracker is not None:
@@ -194,9 +204,13 @@ class CameraManager:
 
                 # Check for violations (quick pre-check before saving frame)
                 if persons is not None:
-                    violations = self._checker.check_tracks(camera_id, persons)
+                    violations = self._checker.check_tracks(
+                        camera_id, persons, now=media_time
+                    )
                 else:
-                    violation = self._checker.check(camera_id, detections)
+                    violation = self._checker.check(
+                        camera_id, detections, now=media_time
+                    )
                     violations = [violation] if violation is not None else []
 
                 if violations:

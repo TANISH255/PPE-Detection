@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     # Model
     MODEL_PATH: str = "Model/ppe.pt"
     DETECTION_CONFIDENCE: float = 0.5
+    VIDEO_FRAME_STRIDE: int = Field(default=3, ge=1)
 
     # Person tracking (per-worker IDs and per-worker violations)
     ENABLE_TRACKING: bool = True

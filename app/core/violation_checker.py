@@ -51,9 +51,10 @@ class ViolationChecker:
         self._states: dict[int, _CameraState] = {}
         self._track_states: dict[tuple[int, int], _TrackState] = {}
 
-    def _get_state(self, camera_id: int) -> _CameraState:
+    def _get_state(self, camera_id: int, now: float | None = None) -> _CameraState:
         if camera_id not in self._states:
-            self._states[camera_id] = _CameraState()
+            initial_time = time.time() if now is None else now
+            self._states[camera_id] = _CameraState(last_hardhat_time=initial_time)
         return self._states[camera_id]
 
     def check(
@@ -61,9 +62,10 @@ class ViolationChecker:
         camera_id: int,
         detections: list[Detection],
         frame_path: Optional[str] = None,
+        now: float | None = None,
     ) -> Optional[ViolationEvent]:
-        state = self._get_state(camera_id)
-        now = time.time()
+        now = time.time() if now is None else now
+        state = self._get_state(camera_id, now)
 
         hardhat_detected = any(d.class_name == "Hardhat" for d in detections)
         person_detected = any(d.class_name == "Person" for d in detections)
@@ -102,8 +104,9 @@ class ViolationChecker:
         camera_id: int,
         persons: list[PersonStatus],
         frame_path: Optional[str] = None,
+        now: float | None = None,
     ) -> list[ViolationEvent]:
-        now = time.time()
+        now = time.time() if now is None else now
         events: list[ViolationEvent] = []
 
         for status in persons:
