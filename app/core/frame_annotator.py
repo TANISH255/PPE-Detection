@@ -89,7 +89,6 @@ def annotate_frame(
     hardhat_count: int,
     vest_count: int,
     person_count: int,
-    show_email_sent: bool = False,
     persons: list[PersonStatus] | None = None,
 ) -> np.ndarray:
     annotated = frame.copy()
@@ -131,16 +130,5 @@ def annotate_frame(
             padding=5,
         )
 
-    if show_email_sent:
-        draw_text_with_background(
-            annotated,
-            "Alert Sent",
-            (annotated.shape[1] - 110, 30),
-            font_scale=0.5,
-            color=(0, 255, 0),
-            bg_color=(0, 0, 0),
-            alpha=0.8,
-            padding=5,
-        )
 
     return annotated

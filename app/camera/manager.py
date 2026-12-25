@@ -30,7 +30,6 @@ class _CameraEntry:
     task: asyncio.Task | None = None
     latest_frame: bytes | None = None  # JPEG bytes for MJPEG stream
     latest_counts: dict = field(default_factory=dict)
-    alert_sent_until: float = 0.0  # show overlay until this timestamp
     tracker: IoUTracker | None = None
     smoother: PPEStatusSmoother | None = None
 
@@ -173,12 +172,9 @@ class CameraManager:
 
     async def _process_loop(self, entry: _CameraEntry) -> None:
         from app.alerts.dispatcher import AlertDispatcher
-        from app.alerts.email_handler import EmailHandler
         from app.alerts.webhook_handler import WebhookHandler
 
         handlers = []
-        if settings.SENDER_EMAIL:
-            handlers.append(EmailHandler())
         if settings.WEBHOOK_URL:
             handlers.append(WebhookHandler(settings.WEBHOOK_URL))
         dispatcher = AlertDispatcher(handlers)
@@ -256,9 +252,7 @@ class CameraManager:
                     fname = f"violation_{int(time.time() * 1000)}.jpg"
                     frame_path = os.path.join(frame_dir, fname)
                     frame_saved = await loop.run_in_executor(None, cv2.imwrite, frame_path, frame)
-                    if frame_saved:
-                        entry.alert_sent_until = time.time() + 3.0
-                    else:
+                    if not frame_saved:
                         logger.error("Could not save violation frame to %s", frame_path)
                         frame_path = None
                     for violation in violations:
@@ -266,9 +260,8 @@ class CameraManager:
                         await dispatcher.dispatch(violation)
 
                 # Annotate frame for MJPEG stream
-                show_alert = time.time() < entry.alert_sent_until
                 annotated = annotate_frame(
-                    frame, detections, hardhat_count, vest_count, person_count, show_alert,
+                    frame, detections, hardhat_count, vest_count, person_count,
                     persons=persons,
                 )
                 resized = cv2.resize(annotated, (640, 480))

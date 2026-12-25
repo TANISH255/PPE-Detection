@@ -2,7 +2,7 @@ CONSTRUCTION PPE DETECTION
 APPLICATION AND ML CODE FLOW 
 
 This document describes the current code in this repository. It is a map for
-reading the implementation; it does not claim that a real CCTV stream or Gmail
+reading the implementation; it does not claim that a real CCTV stream or
 delivery has been tested.
 
 
@@ -161,24 +161,10 @@ WebSocket counts are generated from the same per-frame statuses. PPE Violations
 counts people missing either a hardhat or a safety vest.
 
 
-6. ALERTS AND GMAIL
+6. ALERTS
 
 When a violation event is produced, CameraManager sends it to
-app/alerts/dispatcher.py. EmailHandler is added when SENDER_EMAIL is set;
-WebhookHandler is added when WEBHOOK_URL is set.
-
-app/alerts/email_handler.py:
-    requires both SENDER_EMAIL and EMAIL_PASSWORD;
-    connects to SMTP_HOST:SMTP_PORT (Gmail defaults: smtp.gmail.com:587);
-    uses STARTTLS;
-    attaches the saved frame when the frame file exists.
-
-The current .env has sender/recipient values, but EMAIL_PASSWORD is empty.
-EmailHandler therefore logs that email is not configured and returns failure
-before connecting to Gmail. No Gmail delivery can be verified until a Gmail
-App Password is configured locally. Do not put that password in chat, source
-control, or this document. The email check run for this review did not contact
-Gmail or send an email.
+app/alerts/dispatcher.py. WebhookHandler is added when WEBHOOK_URL is set.
 
 
 7. STORAGE AND DATABASE STATUS
@@ -225,10 +211,7 @@ Verified:
     - At review time, the health API reported zero active cameras. No CCTV
       RTSP stream was configured/active, so live CCTV detection and actual
       saved violation images have not been verified.
-    - Gmail credentials are incomplete, so real email delivery has not been
-      verified.
-
 For a meaningful end-to-end live test, add a reachable RTSP camera, click
 Start, confirm the live feed/counters update, then keep one person visibly
 without a hardhat or vest for at least 30 seconds. Check violation_frames for a
-new image. Use a configured Gmail App Password before testing email delivery.
+new image.

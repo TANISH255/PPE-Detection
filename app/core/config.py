@@ -39,13 +39,6 @@ class Settings(BaseSettings):
     ALERT_COOLDOWN_SECONDS: int = 10
     VIOLATION_PERSIST_SECONDS: int = 10
 
-    # Email
-    SENDER_EMAIL: str = ""
-    RECEIVER_EMAIL: str = ""
-    EMAIL_PASSWORD: str = ""
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
-
     # Optional webhook alerts
     SLACK_WEBHOOK_URL: str = ""
     WEBHOOK_URL: str = ""
