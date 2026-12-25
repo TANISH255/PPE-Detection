@@ -10,11 +10,13 @@ def anyio_backend():
 
 
 @pytest.fixture
-async def test_client():
+async def test_client(tmp_path, monkeypatch):
     from app.main import create_app
     from app.camera.manager import CameraManager
+    from app.core.config import settings
     from unittest.mock import AsyncMock, MagicMock
 
+    monkeypatch.setattr(settings, "CAMERA_DB_PATH", str(tmp_path / "cameras.sqlite3"))
     app = create_app()
 
     # Mock detector and camera manager so tests don't need the model file or webcam

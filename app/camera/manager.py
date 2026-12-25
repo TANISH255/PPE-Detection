@@ -19,6 +19,7 @@ from app.core.pose import Pose, PoseEstimator
 from app.core.ppe_assigner import PersonStatus, PPEStatusSmoother, analyze_persons
 from app.core.tracker import IoUTracker
 from app.core.violation_checker import ViolationChecker
+from app.db.camera_store import CameraStore
 
 logger = get_logger(__name__)
 
@@ -49,8 +50,17 @@ class CameraManager:
         self.detector = detector
         self.pose_estimator = pose_estimator
         self._entries: dict[int, _CameraEntry] = {}
-        self._cameras: dict[int, CameraConfig] = {}
-        self._next_camera_id = 1
+        self._camera_store = CameraStore(settings.CAMERA_DB_PATH)
+        self._cameras = {
+            camera.id: CameraConfig(
+                id=camera.id,
+                name=camera.name,
+                source_type=camera.source_type,
+                source_uri=camera.source_uri,
+                created_at=camera.created_at,
+            )
+            for camera in self._camera_store.list_cameras()
+        }
         self._checker = ViolationChecker(
             cooldown_seconds=settings.ALERT_COOLDOWN_SECONDS,
             persist_seconds=settings.VIOLATION_PERSIST_SECONDS,
@@ -67,13 +77,17 @@ class CameraManager:
         return self._cameras.get(camera_id)
 
     def create_camera(self, name: str, source_type: str, source_uri: str) -> CameraConfig:
+        created_at = datetime.now()
+        camera_id = self._camera_store.add_camera(
+            name, source_type, source_uri, created_at
+        )
         camera = CameraConfig(
-            id=self._next_camera_id,
+            id=camera_id,
             name=name,
             source_type=source_type,
             source_uri=source_uri,
+            created_at=created_at,
         )
-        self._next_camera_id += 1
         self._cameras[camera.id] = camera
         return camera
 
@@ -86,6 +100,10 @@ class CameraManager:
         camera = self._cameras.get(camera_id)
         if camera is None:
             return None
+        updated_name = name if name is not None else camera.name
+        updated_uri = source_uri if source_uri is not None else camera.source_uri
+        if not self._camera_store.update_camera(camera_id, updated_name, updated_uri):
+            raise RuntimeError(f"Camera {camera_id} is missing from persistent storage")
         if name is not None:
             camera.name = name
         if source_uri is not None:
@@ -93,7 +111,12 @@ class CameraManager:
         return camera
 
     def remove_camera(self, camera_id: int) -> bool:
-        return self._cameras.pop(camera_id, None) is not None
+        if camera_id not in self._cameras:
+            return False
+        if not self._camera_store.remove_camera(camera_id):
+            raise RuntimeError(f"Camera {camera_id} is missing from persistent storage")
+        self._cameras.pop(camera_id)
+        return True
 
     async def stop(self) -> None:
         for entry in list(self._entries.values()):

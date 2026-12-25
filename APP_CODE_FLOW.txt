@@ -53,12 +53,15 @@ The browser uses these API routes:
 
 CameraCreate in app/schemas/camera.py validates name, source type, and source
 URI. app/api/routes/cameras.py calls CameraManager to add/list/update/remove
-camera definitions. Adding a camera does not start it; the user must select it
-and click Start.
+camera definitions. Definitions are saved in the SQLite database at
+CAMERA_DB_PATH (default data/cameras.sqlite3), so they remain after a server
+restart. Adding a camera does not start it; the user must select it and click
+Start.
 
 The "Add Camera" form defaults a webcam URI to index 0. For a CCTV camera,
-select RTSP and enter the camera's valid RTSP stream address in the form. The
-backend must be able to reach that stream over the network.
+index 0 means the first/default local webcam; select RTSP and enter the
+camera's valid RTSP stream address instead. The backend must be able to reach
+that stream over the network.
 
 
 3. CAMERA CONNECTION AND FRAME SOURCES
@@ -189,12 +192,13 @@ Live detection only runs while the server is running and the camera is started.
 For monitoring all day, keep the host/server running, prevent sleep, and ensure
 the CCTV network and storage remain available. The currently running local
 command uses --reload, which is intended for development rather than a
-24-hour service.
+24-hour service. Camera definitions persist in the SQLite database. Cameras
+are not automatically started after a restart; select the saved camera and
+click Start again.
 
-The production Docker Compose service has restart: unless-stopped, but the
-current in-memory camera definitions are lost on restart and cameras are not
-automatically reconnected. Reliable unattended monitoring needs persisted
-camera configuration plus camera reconnect/health handling.
+The production Docker Compose service uses restart: unless-stopped, and the
+camera database is kept in the camera_data volume. Camera streams are not
+automatically reconnected after a restart.
 
 
 9. VERIFICATION PERFORMED FOR THIS REVIEW
@@ -203,7 +207,7 @@ Verified:
     - Local GET /api/v1/health returned status "ok" and model_loaded true.
     - Both Model/ppe.pt and yolo11n-pose.pt exist.
     - Loaded VIOLATION_PERSIST_SECONDS is 30.
-    - The full automated test suite passed (51 tests).
+    - The full automated test suite passed (52 tests).
     - Camera add/list API behavior is covered by an integration test.
     - Violation timer tests cover 30 seconds and separate hardhat/vest events.
     - The included sample.avi is readable, but sampled frames produced no model

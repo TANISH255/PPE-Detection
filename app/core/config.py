@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     # Violation frames storage
     FRAMES_DIR: str = "violation_frames"
+    CAMERA_DB_PATH: str = "data/cameras.sqlite3"
 
     # Alert timing
     ALERT_COOLDOWN_SECONDS: int = 10

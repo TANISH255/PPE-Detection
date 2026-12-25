@@ -168,6 +168,7 @@ document.getElementById('add-camera-form').addEventListener('submit', async (e) 
     });
     const camera = await r.json();
     form.reset();
+    updateCameraUriHint();
     await loadCameras(camera.id);
     showCameraMessage('Camera added. Click Start to begin PPE detection.');
   } catch (error) {
@@ -181,12 +182,27 @@ document.getElementById('cam-type').addEventListener('change', (event) => {
   const uri = document.getElementById('cam-uri');
   if (event.target.value === 'webcam') {
     uri.value = '0';
-    uri.placeholder = 'Webcam index (usually 0)';
   } else {
     uri.value = '';
-    uri.placeholder = event.target.value === 'rtsp' ? 'RTSP URL' : 'Video file path';
   }
+  updateCameraUriHint();
 });
+
+function updateCameraUriHint() {
+  const type = document.getElementById('cam-type').value;
+  const uri = document.getElementById('cam-uri');
+  const hint = document.getElementById('camera-uri-help');
+  if (type === 'webcam') {
+    uri.placeholder = 'Webcam index (0 = default camera)';
+    hint.textContent = 'Use 0 for the default webcam. For CCTV, select RTSP and enter its RTSP stream URL.';
+  } else if (type === 'rtsp') {
+    uri.placeholder = 'RTSP URL';
+    hint.textContent = 'Enter the CCTV RTSP stream URL, including credentials if required.';
+  } else {
+    uri.placeholder = 'Video file path';
+    hint.textContent = 'Enter a video file path that the server can access.';
+  }
+}
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 (async () => {

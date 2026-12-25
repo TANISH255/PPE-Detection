@@ -13,6 +13,7 @@ def test_defaults():
     assert s.DETECTION_CONFIDENCE == 0.5
     assert s.ALERT_COOLDOWN_SECONDS == 10
     assert s.MODEL_PATH == "Model/ppe.pt"
+    assert s.CAMERA_DB_PATH == "data/cameras.sqlite3"
 
 
 def test_env_override(monkeypatch):

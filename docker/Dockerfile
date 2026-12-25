@@ -18,7 +18,7 @@ COPY Model/ Model/
 COPY alembic.ini* ./
 
 # Violation frames volume
-RUN mkdir -p violation_frames
+RUN mkdir -p violation_frames data
 
 # Run as non-root
 RUN useradd -u 1000 -m appuser && chown -R appuser:appuser /app

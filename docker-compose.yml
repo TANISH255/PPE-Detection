@@ -10,11 +10,14 @@ services:
     environment:
       APP_ENV: prod
       MODEL_PATH: Model/ppe.pt
+      CAMERA_DB_PATH: /app/data/cameras.sqlite3
     env_file:
       - .env
     volumes:
       - violation_frames:/app/violation_frames
+      - camera_data:/app/data
     restart: unless-stopped
 
 volumes:
   violation_frames:
+  camera_data:

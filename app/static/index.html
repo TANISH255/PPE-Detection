@@ -78,10 +78,13 @@
                 </select>
               </div>
               <div class="col-md-3">
-                <input type="text" id="cam-uri" class="form-control form-control-sm" placeholder="Camera source or webcam index" aria-label="Camera source or webcam index" value="0" required />
+                <input type="text" id="cam-uri" class="form-control form-control-sm" placeholder="Webcam index (0 = default camera)" aria-label="Camera source or webcam index" aria-describedby="camera-uri-help" value="0" required />
               </div>
               <div class="col-md-2">
                 <button type="submit" class="btn btn-sm btn-primary w-100">Add camera</button>
+              </div>
+              <div class="col-12">
+                <small id="camera-uri-help" class="text-secondary">Use 0 for the default webcam. For CCTV, select RTSP and enter its RTSP stream URL.</small>
               </div>
               <div id="camera-message" class="col-12 small" role="status" aria-live="polite"></div>
             </form>
@@ -92,6 +95,6 @@
     </div>
   </main>
 
-  <script src="app.js?v=20261224"></script>
+  <script src="app.js?v=20261225"></script>
 </body>
 </html>
